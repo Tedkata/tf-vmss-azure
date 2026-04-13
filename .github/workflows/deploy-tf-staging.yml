@@ -1,0 +1,49 @@
+name: Deploy Terraform Staging
+
+on:
+    workflow_dispatch
+
+env:
+    TF_VAR_client_id: ${{ secrets.AZURE_APP_ID }}
+    TF_VAR_client_secret: ${{ secrets.AZURE_APP_SECRET }}
+    TF_VAR_tenant_id: ${{ vars.AZURE_TENANT_ID }}
+    TF_VAR_subscription_id: ${{ vars.SUBSCRIPTION_STAGING }}
+
+
+
+jobs:
+    deploy-infra:
+        name: Provision Infrastructure
+        runs-on: ubuntu-latest
+        permissions:
+            id-token: write
+            contents: read
+            actions: read
+            issues: write
+            
+        steps:
+            - name: Checkout code
+              uses: actions/checkout@v4
+
+            - name: Azure Login
+              uses: azure/login@v1.6.0
+              with:
+                creds: ${{ secrets.AZURE_CREDENTIALS_STAGING }} #Service Principal Credentials json for Staging Subscription
+
+            - name: Setup Terraform
+              uses: hashicorp/setup-terraform@v2
+              with:
+                terraform_wrapper: false
+                terraform_version: latest
+            
+            - name: Terraform Init
+              run: terraform init
+              working-directory: terraform/envs/staging
+
+            - name: Terraform Plan
+              run: terraform plan -var "psqladmin_password=${{ secrets.PSQLADMIN_PASSWORD }}"
+              working-directory: terraform/envs/staging
+
+            - name: Terraform Apply
+              run: terraform apply -var "psqladmin_password=${{ secrets.PSQLADMIN_PASSWORD }}" -auto-approve
+              working-directory: terraform/envs/staging
